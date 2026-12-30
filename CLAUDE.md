@@ -12,12 +12,12 @@ Bedrock 上の Strands Agent を使って Slack に日本語で情報配信す�
 
 ## モデルの使い分け
 
-Bedrock のモデルは用途で 2 つに分かれる。どちらも `global.` 推論プロファイルで、推論は日本国内に限定されない。Sonnet 5.5 には `jp.` プロファイルが無く、Opus 5.5 には `jp.` もあるが `global.` を選んでいる。この所在地の変更を許容したうえでの選択である。
+Bedrock のモデルは用途で 2 つに分かれる。どちらも `global.` 推論プロファイルで、推論は日本国内に限定されない。Opus 5.6 には `jp.` プロファイルが無く、Sonnet 5.5 には `jp.` もあるが `global.` を選んでいる。この所在地の変更を許容したうえでの選択である。
 
 - `BEDROCK_MODEL_ID`（既定 `global.anthropic.claude-sonnet-5-5`）— digest 系 4 関数（`run_plan` / `run_digest` / `run_daily_digests` / `run_headline`）。取得済みテキストの要約が主で、軽量モデルで足りる
-- `BEDROCK_ADVICE_MODEL_ID`（既定 `global.anthropic.claude-opus-5-5`）— `run_advice` のみ。BUY/SELL/HOLD の投資判断は推論の重さが利くため上位モデルを使う
+- `BEDROCK_ADVICE_MODEL_ID`（既定 `global.anthropic.claude-opus-5-6`）— `run_advice` のみ。BUY/SELL/HOLD の投資判断は推論の重さが利くため上位モデルを使う
 
-`claude-fable-5` は使えない。アカウントのデータ保持モード（`aws bedrock get-account-data-retention`）が `default` だと `data retention mode 'default' is not available for this model` で弾かれ、回避にはアカウント全体の設定変更が要る。同居する他のワークロードにも及ぶため採らない。
+`run_advice` のモデルは、Bedrock のデータ保持モードが `aws_review` 以上でないと呼び出せない（`ValidationException` になる）。モードはアカウントとリージョンの組ごとの設定で、Terraform では管理していない。確認は `aws bedrock get-account-data-retention`、変更は `aws bedrock put-account-data-retention --mode aws_review` で行う。このモードでは、保持を必須とするモデルの入出力が AWS 内に最大 30 日残り、AWS による人的レビューの対象になりうる。保持なしで動作できるモデルには影響しない。
 
 モデルを増やす・変えるときは次の 4 箇所を揃えること。**`app/function.jsonnet` が実際に Lambda へ入る値**で、`Makefile` の `deploy-app` はモデル系の環境変数を export しないため `env()` のフォールバックがそのまま使われる。`config.py` の既定値は本番では到達しない。`terraform/variables.tf` の `bedrock_model_ids` は IAM ポリシーの ARN 生成元なので、jsonnet 側だけ変えると実行時に AccessDenied になる。ずれは `app/tests/test_model_config_drift.py` が検出する。
 
